@@ -4,83 +4,59 @@ import { DESTINATIONS, HOTELS } from "../lib/data";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log(`Seeding ${DESTINATIONS.length} destinations...`);
+  // Remove the test listings added earlier
+  await prisma.hotel.deleteMany({ where: { slug: { startsWith: "sample-" } } });
+  await prisma.destination.updateMany({
+    where: { description: "Sample destination for testing." },
+    data: { description: null },
+  });
 
-  const destinationIdBySlug = new Map<string, string>();
-
-  for (const dest of DESTINATIONS) {
-    const record = await prisma.destination.upsert({
-      where: { slug: dest.slug },
-      update: {
-        name: dest.name,
-        country: dest.country,
-        tagline: dest.tagline,
-        heroImage: dest.image,
-      },
-      create: {
-        slug: dest.slug,
-        name: dest.name,
-        country: dest.country,
-        tagline: dest.tagline,
-        heroImage: dest.image,
-      },
+  for (const d of DESTINATIONS) {
+    await prisma.destination.upsert({
+      where: { slug: d.slug },
+      update: { name: d.name, country: d.country, tagline: d.tagline, heroImage: d.image },
+      create: { slug: d.slug, name: d.name, country: d.country, tagline: d.tagline, heroImage: d.image },
     });
-    destinationIdBySlug.set(dest.slug, record.id);
   }
 
-  console.log(`Seeding ${HOTELS.length} hotels...`);
+  const dests = await prisma.destination.findMany({ select: { id: true, slug: true } });
+  const idBySlug = new Map(dests.map((x) => [x.slug, x.id]));
 
-  for (const hotel of HOTELS) {
-    const destinationId = destinationIdBySlug.get(hotel.destinationSlug);
+  let hotelCount = 0;
+  for (const h of HOTELS) {
+    const destinationId = idBySlug.get(h.destinationSlug);
     if (!destinationId) {
-      console.warn(
-        `Skipping ${hotel.name} — no destination found for slug "${hotel.destinationSlug}"`
-      );
+      console.warn(`Skipping ${h.slug}: no destination "${h.destinationSlug}"`);
       continue;
     }
-
+    const data = {
+      name: h.name,
+      description: h.description,
+      city: h.city,
+      country: h.country,
+      pricePerNight: h.pricePerNight,
+      currency: h.currency,
+      rating: h.rating,
+      reviewCount: h.reviewCount,
+      amenities: h.amenities,
+      images: h.images,
+      totalUnits: h.totalUnits,
+      destinationId,
+    };
     await prisma.hotel.upsert({
-      where: { slug: hotel.slug },
-      update: {
-        name: hotel.name,
-        description: hotel.description,
-        city: hotel.city,
-        country: hotel.country,
-        pricePerNight: hotel.pricePerNight,
-        currency: hotel.currency,
-        totalUnits: hotel.totalUnits,
-        rating: hotel.rating,
-        reviewCount: hotel.reviewCount,
-        amenities: hotel.amenities,
-        images: hotel.images,
-        destinationId,
-      },
-      create: {
-        slug: hotel.slug,
-        name: hotel.name,
-        description: hotel.description,
-        city: hotel.city,
-        country: hotel.country,
-        pricePerNight: hotel.pricePerNight,
-        currency: hotel.currency,
-        totalUnits: hotel.totalUnits,
-        rating: hotel.rating,
-        reviewCount: hotel.reviewCount,
-        amenities: hotel.amenities,
-        images: hotel.images,
-        destinationId,
-      },
+      where: { slug: h.slug },
+      update: data,
+      create: { id: h.id, slug: h.slug, ...data },
     });
+    hotelCount++;
   }
 
-  console.log("Seed complete.");
+  console.log(`Done: ${DESTINATIONS.length} destinations, ${hotelCount} hotels.`);
 }
 
 main()
-  .catch((err) => {
-    console.error(err);
+  .catch((e) => {
+    console.error(e);
     process.exit(1);
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  .finally(() => prisma.$disconnect());
