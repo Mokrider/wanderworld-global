@@ -3,19 +3,23 @@
 // Add tables when a real feature needs them, not before.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
 }
 
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
+  schemas   = ["wanderworld"]
 }
 
 enum Role {
   CUSTOMER
   AGENT
   ADMIN
+
+  @@schema("wanderworld")
 }
 
 enum BookingStatus {
@@ -23,6 +27,8 @@ enum BookingStatus {
   CONFIRMED
   CANCELLED
   COMPLETED
+
+  @@schema("wanderworld")
 }
 
 enum PaymentStatus {
@@ -30,6 +36,8 @@ enum PaymentStatus {
   SUCCEEDED
   FAILED
   REFUNDED
+
+  @@schema("wanderworld")
 }
 
 enum PaymentProvider {
@@ -39,6 +47,8 @@ enum PaymentProvider {
   MPESA
   INTASEND
   NOWPAYMENTS
+
+  @@schema("wanderworld")
 }
 
 model User {
@@ -62,6 +72,7 @@ model User {
   pointsTransactions PointsTransaction[]
 
   @@index([email])
+  @@schema("wanderworld")
 }
 
 model Destination {
@@ -75,6 +86,8 @@ model Destination {
   createdAt   DateTime @default(now())
 
   hotels      Hotel[]
+
+  @@schema("wanderworld")
 }
 
 model Hotel {
@@ -109,6 +122,7 @@ model Hotel {
 
   @@index([destinationId])
   @@index([city, country])
+  @@schema("wanderworld")
 }
 
 model Booking {
@@ -159,6 +173,7 @@ model Booking {
   @@index([status])
   @@index([hotelId, checkIn, checkOut])
   @@index([tripId])
+  @@schema("wanderworld")
 }
 
 model Payment {
@@ -175,6 +190,7 @@ model Payment {
   updatedAt     DateTime        @updatedAt
 
   @@index([provider, providerRef])
+  @@schema("wanderworld")
 }
 
 model Review {
@@ -191,6 +207,7 @@ model Review {
   createdAt DateTime @default(now())
 
   @@index([hotelId])
+  @@schema("wanderworld")
 }
 
 model WishlistItem {
@@ -202,6 +219,7 @@ model WishlistItem {
   createdAt DateTime @default(now())
 
   @@unique([userId, hotelId])
+  @@schema("wanderworld")
 }
 
 // Only the SHA-256 hash of the raw reset token is ever stored — the raw
@@ -217,11 +235,14 @@ model PasswordResetToken {
   createdAt DateTime @default(now())
 
   @@index([userId])
+  @@schema("wanderworld")
 }
 
 enum TripMemberStatus {
   INVITED
   JOINED
+
+  @@schema("wanderworld")
 }
 
 // A group trip: one destination, one date range, shared by everyone
@@ -242,6 +263,7 @@ model Trip {
 
   @@index([createdById])
   @@index([destinationSlug])
+  @@schema("wanderworld")
 }
 
 // One row per invited email, whether or not they've created an account
@@ -263,11 +285,14 @@ model TripMember {
 
   @@unique([tripId, email])
   @@index([userId])
+  @@schema("wanderworld")
 }
 
 enum PointsReason {
   BOOKING_EARNED
   BOOKING_REDEEMED
+
+  @@schema("wanderworld")
 }
 
 // A running ledger, not a stored balance field — the balance is always
@@ -286,4 +311,5 @@ model PointsTransaction {
 
   @@index([userId])
   @@index([bookingId])
+  @@schema("wanderworld")
 }
